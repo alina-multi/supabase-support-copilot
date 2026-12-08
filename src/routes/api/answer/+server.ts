@@ -1,6 +1,7 @@
 // POST /api/answer  { "question": "..." }  ->  answer + cited sources (JSON)
 import Anthropic from '@anthropic-ai/sdk';
 import { error, json } from '@sveltejs/kit';
+import { ANTHROPIC_API_KEY } from '$app/env/private'; // read from .env on the server only
 import { ask } from '#lib/server/bot.ts';
 import type { RequestHandler } from './$types';
 
@@ -12,7 +13,8 @@ export const POST: RequestHandler = async ({ request }) => {
 	if (!question) error(400, 'Send JSON like {"question": "..."}');
 	if (question.length > MAX_QUESTION_CHARS) error(413, 'Question is too long');
 	try {
-		return json(await ask(question));
+		const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY });
+		return json(await ask(question, { client }));
 	} catch (e) {
 		// Missing or wrong API key: say so plainly instead of a generic 500.
 		if (e instanceof Anthropic.AuthenticationError || (e instanceof Error && e.name === 'CredentialsError')) {

@@ -4,6 +4,7 @@ import { describe, it, expect, vi } from 'vitest';
 vi.mock('#lib/server/bot.ts', () => ({
 	ask: vi.fn(async (q: string) => ({ answer: `echo: ${q}`, sources: [] }))
 }));
+vi.mock('$app/env/private', () => ({ ANTHROPIC_API_KEY: 'test-key' }));
 const { POST } = await import('./+server');
 
 const call = (body: unknown) =>
