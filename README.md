@@ -7,12 +7,12 @@ An AI assistant that drafts answers to developer support questions from the Supa
 ## How the baseline works
 
 ```
-question -> keyword search over Supabase docs (top 5 pages) -> Claude answers using only those pages -> answer + cited pages
+question -> keyword search over Supabase docs sections (top 8 + neighbours) -> Claude answers using only those sections -> answer + cited sections
 ```
 
 - **Docs:** the Markdown guides from the public [supabase/supabase](https://github.com/supabase/supabase) repo, pinned to one commit so every run sees the same docs.
-- **Search:** in-memory keyword search ([MiniSearch](https://github.com/lucaong/minisearch)) over whole pages. No embeddings or database yet, on purpose.
-- **Answer:** one call to the Claude API (`claude-opus-5-5`) with the pages sent as documents and [citations](https://platform.claude.com/docs/en/build-with-claude/citations) turned on, so every claim points to exact text in a page.
+- **Search:** in-memory keyword search ([MiniSearch](https://github.com/lucaong/minisearch)) over page sections (pages cut at `##`/`###` headings, each section starts with its heading path). The top 8 sections are sent together with the section before and after each one on the same page (at most 16). No embeddings or database yet, on purpose.
+- **Answer:** one call to the Claude API (`claude-sonnet-5-5`) with the sections sent as documents and [citations](https://platform.claude.com/docs/en/build-with-claude/citations) turned on, so every claim points to exact text in a page.
 - **Every run records** the model, prompt version, retrieved pages, tokens and latency.
 
 ## Run it

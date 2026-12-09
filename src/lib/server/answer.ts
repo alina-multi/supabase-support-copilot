@@ -3,12 +3,16 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { BetaMessage } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import type { SearchHit } from './search';
 
-export const MODEL = 'claude-opus-5-5';
-export const PROMPT_VERSION = 'baseline-v1'; // bump on every prompt change, saved with each run
-export const MAX_DOC_CHARS = 30_000; // ~7.5k tokens per page, keeps one request under ~40k tokens
+export const MODEL = 'claude-sonnet-5-5'; // half the price of Opus 5.5; quality checked with evals
+// Bump on every prompt or context change; saved with each run.
+// v2: Sonnet 5.5 + doc sections instead of whole pages.
+// v3: each section carries its heading path + a line about its page; honest "I couldn't find" wording.
+// v4: plus the sections right before and after each search hit (same page), up to 16 sections.
+export const PROMPT_VERSION = 'v4';
+export const MAX_DOC_CHARS = 30_000; // safety cap only: sections are already split at 6k chars
 
 export const SYSTEM_PROMPT = `You are a support assistant for Supabase. A developer asked a question.
-Answer using only the documentation pages provided. If they do not contain the answer, say so plainly and suggest the developer contact Supabase support, instead of guessing.
+Answer using only the documentation sections provided. You see only a few sections picked by a search, not the whole documentation. If they do not contain the answer, say "I couldn't find this in the documentation sections I was given" (never claim the documentation doesn't cover it) and suggest the developer contact Supabase support, instead of guessing.
 Be concise: the likely cause first, then the fix as steps.
 Never ask the developer to share secrets (keys, passwords, tokens), and do not repeat private details from their question such as project IDs or URLs.`;
 
@@ -20,8 +24,8 @@ export interface Source {
 
 export interface AnswerResult {
 	answer: string;
-	sources: Source[]; // pages Claude actually cited
-	retrieved: { title: string; url: string; score: number; truncated: boolean }[]; // pages we gave it
+	sources: Source[]; // sections Claude actually cited
+	retrieved: { title: string; url: string; score: number; truncated: boolean }[]; // sections we gave it
 	model: string;
 	promptVersion: string;
 	stopReason: string | null;
@@ -29,7 +33,7 @@ export interface AnswerResult {
 	latencyMs: number;
 }
 
-/** Builds the user message: one document block per retrieved page, then the question. */
+/** Builds the user message: one document block per retrieved section, then the question. */
 export function buildContent(question: string, hits: SearchHit[]) {
 	return [
 		...hits.map((h) => ({
@@ -40,7 +44,8 @@ export function buildContent(question: string, hits: SearchHit[]) {
 				data: h.doc.content.slice(0, MAX_DOC_CHARS)
 			},
 			title: h.doc.title,
-			context: h.doc.url,
+			// context is shown to Claude but can't be cited: the page URL plus what the whole page is about
+			context: h.doc.description ? `${h.doc.url}\nAbout this page: ${h.doc.description}` : h.doc.url,
 			citations: { enabled: true }
 		})),
 		{ type: 'text' as const, text: `Developer question:\n${question}` }
