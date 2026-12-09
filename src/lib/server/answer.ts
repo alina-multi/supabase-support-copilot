@@ -25,7 +25,7 @@ export interface Source {
 export interface AnswerResult {
 	answer: string;
 	sources: Source[]; // sections Claude actually cited
-	retrieved: { title: string; url: string; score: number; truncated: boolean }[]; // sections we gave it
+	retrieved: { id: string; title: string; url: string; score: number; truncated: boolean }[]; // sections we gave it
 	model: string;
 	promptVersion: string;
 	stopReason: string | null;
@@ -91,6 +91,7 @@ export async function answerQuestion(
 		answer,
 		sources,
 		retrieved: hits.map((h) => ({
+			id: h.doc.id, // unique; a long section split in parts shares one url
 			title: h.doc.title,
 			url: h.doc.url,
 			score: Math.round(h.score * 100) / 100,

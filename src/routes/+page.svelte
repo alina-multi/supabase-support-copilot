@@ -60,7 +60,7 @@
 			<details>
 				<summary>Pages the search found ({result.retrieved.length})</summary>
 				<ul>
-					{#each result.retrieved as p (p.url)}
+					{#each result.retrieved as p (p.id)}
 						<li><a href={p.url} target="_blank" rel="noreferrer">{p.title}</a> score {p.score}{p.truncated ? ' (cut)' : ''}</li>
 					{/each}
 				</ul>
